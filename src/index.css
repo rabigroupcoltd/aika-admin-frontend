@@ -5,46 +5,92 @@
 @layer base {
   :root {
     --background: 0 0% 100%;
-    --foreground: 220 39% 11%;
+    --foreground: 160 19% 8%;
     --card: 0 0% 100%;
-    --card-foreground: 220 39% 11%;
-    --primary: 125 50% 48%;
+    --card-foreground: 160 19% 8%;
+    --primary: 145 83% 30%;
     --primary-foreground: 0 0% 100%;
     --secondary: 220 14% 96%;
-    --secondary-foreground: 220 39% 11%;
+    --secondary-foreground: 160 19% 8%;
     --muted: 220 14% 96%;
     --muted-foreground: 220 9% 46%;
-    --accent: 152 60% 96%;
-    --accent-foreground: 125 50% 30%;
+    --accent: 141 50% 95%;
+    --accent-foreground: 145 83% 22%;
     --destructive: 0 72% 51%;
     --destructive-foreground: 0 0% 100%;
     --border: 220 13% 91%;
     --input: 220 13% 91%;
-    --ring: 125 50% 48%;
+    --ring: 145 83% 30%;
     --radius: 0.75rem;
   }
 
   .dark {
-    --background: 220 39% 6%;
+    --background: 150 20% 5%;
     --foreground: 0 0% 100%;
-    --card: 220 39% 11%;
+    --card: 160 19% 8%;
     --card-foreground: 0 0% 100%;
-    --primary: 125 50% 48%;
+    --primary: 145 83% 30%;
     --primary-foreground: 0 0% 100%;
-    --secondary: 215 28% 17%;
+    --secondary: 162 14% 14%;
     --secondary-foreground: 0 0% 100%;
-    --muted: 215 28% 17%;
+    --muted: 162 14% 14%;
     --muted-foreground: 220 9% 65%;
-    --accent: 125 50% 20%;
+    --accent: 145 83% 14%;
     --accent-foreground: 0 0% 100%;
     --destructive: 0 72% 51%;
     --destructive-foreground: 0 0% 100%;
-    --border: 215 28% 17%;
-    --input: 215 28% 17%;
-    --ring: 125 50% 48%;
+    --border: 162 14% 14%;
+    --input: 162 14% 14%;
+    --ring: 145 83% 30%;
   }
 
   body {
-    @apply bg-background text-foreground antialiased;
+    @apply bg-background font-sans text-foreground antialiased;
   }
+
+  :focus-visible {
+    @apply outline-none ring-2 ring-aiko-green-500/50 ring-offset-1 ring-offset-transparent;
+  }
+
+  * {
+    scrollbar-width: thin;
+    scrollbar-color: rgb(203 211 208 / 0.8) transparent;
+  }
+  .dark * {
+    scrollbar-color: rgb(54 65 61 / 0.9) transparent;
+  }
+}
+
+@layer utilities {
+  .tabular {
+    font-variant-numeric: tabular-nums;
+  }
+}
+
+/* Leaflet popups, in the dashboard's shape. */
+.leaflet-popup-content-wrapper {
+  border-radius: 14px;
+  box-shadow: 0 8px 24px -6px rgba(17, 25, 23, 0.25);
+}
+.leaflet-container {
+  font-family: inherit;
+}
+
+@keyframes aiko-pulse-ring {
+  0% { transform: scale(0.8); opacity: 0.7; }
+  100% { transform: scale(2.2); opacity: 0; }
+}
+.live-dot {
+  position: relative;
+}
+.live-dot::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: 9999px;
+  background: currentColor;
+  animation: aiko-pulse-ring 1.8s ease-out infinite;
+}
+@media (prefers-reduced-motion: reduce) {
+  .live-dot::after { animation: none; }
 }

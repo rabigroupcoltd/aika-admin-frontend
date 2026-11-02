@@ -1,16 +1,12 @@
-import * as maplibregl from 'maplibre-gl';
-import 'maplibre-gl/dist/maplibre-gl.css';
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { RefreshCw, Search } from 'lucide-react';
+import { RefreshCw, Search, MapPinned } from 'lucide-react';
+import { LiveDriverMap } from '@/components/LiveDriverMap';
 import { Button, Card, ErrorState, Input, PageHeader, Select, cn } from '@/components/ui';
 import { humanise } from '@/lib/format';
 import { useGetLiveDriversManager } from '@/modules/admin/adminController';
 import type { LiveDriver, LiveDriverStatus } from '@/modules/admin/type';
 
-const STYLE_LIGHT = 'https://tiles.openfreemap.org/styles/liberty';
-const STYLE_DARK = 'https://tiles.openfreemap.org/styles/dark';
-const MINNA: [number, number] = [6.5569, 9.6139];
 const STALE_MS = 5 * 60 * 1000;
 
 const STATUS: Record<LiveDriverStatus, { label: string; color: string; chip: string }> = {
@@ -49,43 +45,6 @@ function vehicleName(driver: LiveDriver): string {
   return [driver.vehicleBrand, driver.vehicleModel].filter(Boolean).join(' ') || humanise(driver.vehicleType);
 }
 
-function markerElement(driver: LiveDriver, stale: boolean): HTMLElement {
-  const el = document.createElement('div');
-  const color = STATUS[driver.status].color;
-  el.style.cssText = `width:30px;height:30px;border-radius:50%;background:${color};border:3px solid #fff;box-shadow:0 2px 6px rgba(0,0,0,.35);display:flex;align-items:center;justify-content:center;cursor:pointer;opacity:${stale ? 0.45 : 1};`;
-  el.innerHTML =
-    '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><circle cx="18.5" cy="17.5" r="3.5"/><circle cx="5.5" cy="17.5" r="3.5"/><circle cx="15" cy="5" r="1"/><path d="M12 17.5V14l-3-3 4-3 2 3h2"/></svg>';
-  el.setAttribute('aria-label', driver.name ?? 'Driver');
-  return el;
-}
-
-function popupHtml(driver: LiveDriver, now: number): string {
-  const esc = (value: string) =>
-    value.replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]!);
-  const status = STATUS[driver.status];
-  return `
-    <div style="font-family:inherit;min-width:180px">
-      <div style="font-weight:600;font-size:14px">${esc(driver.name ?? 'Unnamed')}</div>
-      <div style="font-size:12px;color:#6b7280">${esc(vehicleName(driver))}${driver.vehiclePlate ? ' · ' + esc(driver.vehiclePlate) : ''}</div>
-      <div style="margin-top:6px;font-size:12px"><span style="color:${status.color};font-weight:600">${status.label}</span>${driver.heldOrders ? ` · ${driver.heldOrders} order${driver.heldOrders > 1 ? 's' : ''}` : ''}</div>
-      <div style="font-size:12px;color:#6b7280">Location ${since(driver.position?.recordedAt ?? null, now)}${driver.position?.source === 'last-known' ? ' (last known)' : ''}</div>
-      ${driver.phone ? `<div style="font-size:12px;margin-top:4px"><a href="tel:${esc(driver.phone)}" style="color:#0D8A41">${esc(driver.phone)}</a></div>` : ''}
-      <div style="font-size:12px;margin-top:6px"><a href="/users/${esc(driver.userId)}" style="color:#0D8A41;font-weight:600">Open profile →</a></div>
-    </div>`;
-}
-
-function useIsDark(): boolean {
-  const [dark, setDark] = useState(() => document.documentElement.classList.contains('dark'));
-  useEffect(() => {
-    const observer = new MutationObserver(() =>
-      setDark(document.documentElement.classList.contains('dark')),
-    );
-    observer.observe(document.documentElement, { attributes: true, attributeFilter: ['class'] });
-    return () => observer.disconnect();
-  }, []);
-  return dark;
-}
-
 export function LiveMap() {
   const [showOffline, setShowOffline] = useState(false);
   const { data, isLoading, isError, error, refetch, isFetching, dataUpdatedAt } = useGetLiveDriversManager({
@@ -94,12 +53,7 @@ export function LiveMap() {
   const [search, setSearch] = useState('');
   const [statusFilter, setStatusFilter] = useState<LiveDriverStatus | ''>('');
   const [now, setNow] = useState(Date.now());
-  const dark = useIsDark();
-
-  const containerRef = useRef<HTMLDivElement>(null);
-  const mapRef = useRef<maplibregl.Map | null>(null);
-  const markersRef = useRef<Map<string, maplibregl.Marker>>(new Map());
-  const fittedRef = useRef(false);
+  const [selectedId, setSelectedId] = useState<string | null>(null);
 
   useEffect(() => {
     const timer = setInterval(() => setNow(Date.now()), 15_000);
@@ -117,91 +71,12 @@ export function LiveMap() {
     });
   }, [data, search, statusFilter]);
 
-  useEffect(() => {
-    if (!containerRef.current) return;
-    const map = new maplibregl.Map({
-      container: containerRef.current,
-      style: dark ? STYLE_DARK : STYLE_LIGHT,
-      center: MINNA,
-      zoom: 12,
-      attributionControl: { compact: true },
-    });
-    map.addControl(new maplibregl.NavigationControl({ showCompass: false }), 'top-right');
-    mapRef.current = map;
-    const markers = markersRef.current;
-    return () => {
-      markers.forEach((marker) => marker.remove());
-      markers.clear();
-      map.remove();
-      mapRef.current = null;
-      fittedRef.current = false;
-    };
-  }, []);
-
-  useEffect(() => {
-    mapRef.current?.setStyle(dark ? STYLE_DARK : STYLE_LIGHT);
-  }, [dark]);
-
-  useEffect(() => {
-    const map = mapRef.current;
-    if (!map) return;
-    const markers = markersRef.current;
-    const visible = new Set<string>();
-
-    for (const driver of drivers) {
-      if (!driver.position) continue;
-      visible.add(driver.driverId);
-      const lngLat: [number, number] = [driver.position.lng, driver.position.lat];
-      const stale = isStale(driver, now);
-      const existing = markers.get(driver.driverId);
-
-      if (existing) {
-        existing.setLngLat(lngLat);
-        const fresh = markerElement(driver, stale);
-        const el = existing.getElement();
-        el.style.cssText = fresh.style.cssText;
-        existing.getPopup()?.setHTML(popupHtml(driver, now));
-      } else {
-        const marker = new maplibregl.Marker({ element: markerElement(driver, stale) })
-          .setLngLat(lngLat)
-          .setPopup(new maplibregl.Popup({ offset: 18, closeButton: false }).setHTML(popupHtml(driver, now)))
-          .addTo(map);
-        markers.set(driver.driverId, marker);
-      }
-    }
-
-    for (const [id, marker] of markers) {
-      if (!visible.has(id)) {
-        marker.remove();
-        markers.delete(id);
-      }
-    }
-
-    if (!fittedRef.current && visible.size > 0) {
-      const points = drivers.filter((d) => d.position).map((d) => [d.position!.lng, d.position!.lat] as [number, number]);
-      const bounds = points.reduce(
-        (b, p) => b.extend(p),
-        new maplibregl.LngLatBounds(points[0], points[0]),
-      );
-      map.fitBounds(bounds, { padding: 80, maxZoom: 15, duration: 0 });
-      fittedRef.current = true;
-    }
-  }, [drivers, now]);
-
-  function focus(driver: LiveDriver) {
-    const map = mapRef.current;
-    if (!map || !driver.position) return;
-    map.flyTo({ center: [driver.position.lng, driver.position.lat], zoom: 16 });
-    const marker = markersRef.current.get(driver.driverId);
-    if (marker && !marker.getPopup()?.isOpen()) marker.togglePopup();
-  }
-
   const counts = data?.counts;
 
   return (
     <>
       <PageHeader
-        title="Live Map"
+        title="Live Map" icon={MapPinned}
         subtitle="Every rider on shift right now. Refreshes every 30 seconds."
         action={
           <div className="flex items-center gap-3 text-sm text-aiko-dark-500">
@@ -261,11 +136,31 @@ export function LiveMap() {
         <ErrorState message={error?.message ?? 'Could not load drivers.'} onRetry={refetch} />
       ) : null}
 
+      {data?.workHours && !data.workHours.open ? (
+        <div className="mb-4 rounded-lg border border-amber-200 bg-amber-50 px-4 py-2 text-sm text-amber-800 dark:border-amber-900/50 dark:bg-amber-900/20 dark:text-amber-200">
+          Outside work hours ({data.workHours.start}–{data.workHours.end} Lagos time). Riders can
+          finish orders they hold but cannot take new work.{' '}
+          <Link to="/settings" className="font-medium underline">
+            Change hours
+          </Link>
+        </div>
+      ) : null}
+
       <div className="grid gap-4 lg:grid-cols-4">
         <div className="relative overflow-hidden rounded-xl border border-aiko-dark-100 dark:border-aiko-dark-800 lg:col-span-3">
-          <div ref={containerRef} className="h-[60vh] min-h-[420px] w-full lg:h-[calc(100vh-260px)]" />
+          <div className="h-[60vh] min-h-[420px] w-full lg:h-[calc(100vh-260px)]">
+            <LiveDriverMap
+              drivers={drivers}
+              selectedId={selectedId}
+              color={(driver) => STATUS[driver.status].color}
+              label={(driver) => STATUS[driver.status].label}
+              isStale={(driver) => isStale(driver, now)}
+              vehicleName={vehicleName}
+              since={(iso) => since(iso, now)}
+            />
+          </div>
           {!isLoading && data && data.drivers.length === 0 ? (
-            <div className="pointer-events-none absolute inset-x-0 top-4 mx-auto w-fit rounded-full bg-white/90 px-4 py-2 text-sm shadow dark:bg-aiko-dark-900/90">
+            <div className="pointer-events-none absolute inset-x-0 top-4 z-[500] mx-auto w-fit rounded-full bg-white/90 px-4 py-2 text-sm shadow dark:bg-aiko-dark-900/90">
               No riders on shift right now
             </div>
           ) : null}
@@ -305,9 +200,12 @@ export function LiveMap() {
               drivers.map((driver) => (
                 <li key={driver.driverId}>
                   <button
-                    onClick={() => focus(driver)}
+                    onClick={() => setSelectedId(driver.driverId)}
                     disabled={!driver.position}
-                    className="flex w-full items-start gap-3 px-3 py-2.5 text-left hover:bg-aiko-dark-50 disabled:cursor-default disabled:opacity-70 dark:hover:bg-aiko-dark-800/60">
+                    className={cn(
+                      'flex w-full items-start gap-3 px-3 py-2.5 text-left hover:bg-aiko-dark-50 disabled:cursor-default disabled:opacity-70 dark:hover:bg-aiko-dark-800/60',
+                      selectedId === driver.driverId && 'bg-aiko-green-50 dark:bg-aiko-green-900/20',
+                    )}>
                     <span
                       className="mt-1.5 h-2.5 w-2.5 shrink-0 rounded-full"
                       style={{ background: STATUS[driver.status].color }}

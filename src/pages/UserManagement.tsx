@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
-import { MoreVertical, Plus, Search } from 'lucide-react';
+import { MoreVertical, Plus, Search, Users } from 'lucide-react';
 import {
   Badge,
   Button,
@@ -97,7 +97,7 @@ export function UserManagement() {
   return (
     <>
       <PageHeader
-        title="User Management"
+        title="User Management" icon={Users}
         subtitle="Review, approve and manage everyone on Aiko."
         action={
           tab.key === 'STAFF' && isAdmin ? (

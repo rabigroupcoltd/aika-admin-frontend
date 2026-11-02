@@ -1,3 +1,4 @@
+import { RadioTower } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import {
   Badge,
@@ -27,7 +28,7 @@ export function DispatchActivity() {
   return (
     <>
       <PageHeader
-        title="Dispatch Activity"
+        title="Dispatch Activity" icon={RadioTower}
         subtitle="The live driver pool and every order still on the market. Refreshes every 10 seconds."
       />
 

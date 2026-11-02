@@ -1,3 +1,4 @@
+import { LifeBuoy } from 'lucide-react';
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import {
@@ -38,7 +39,7 @@ export function Support() {
   return (
     <>
       <PageHeader
-        title="Support"
+        title="Support" icon={LifeBuoy}
         subtitle="Tickets raised by customers and drivers."
         action={
           <Input

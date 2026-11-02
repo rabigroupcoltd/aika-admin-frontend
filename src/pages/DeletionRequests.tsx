@@ -1,3 +1,4 @@
+import { UserX } from 'lucide-react';
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { Badge, Button, Card, EmptyState, ErrorState, Input, PageHeader, Select, Spinner } from '@/components/ui';
@@ -27,7 +28,7 @@ export function DeletionRequests() {
   return (
     <>
       <PageHeader
-        title="Account deletion requests"
+        title="Account deletion requests" icon={UserX}
         subtitle="Requests made on the public deletion page. In-app deletions happen instantly and are listed here once done."
         action={
           <Select value={status} onChange={(event) => setStatus(event.target.value as DeletionStatus | '')}>

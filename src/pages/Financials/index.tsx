@@ -1,3 +1,4 @@
+import { BarChart3 } from 'lucide-react';
 import { Card, ErrorState, PageHeader, Spinner } from '@/components/ui';
 import { useGetOrderTrendManager } from '@/modules/admin/adminController';
 import {
@@ -29,7 +30,7 @@ export function Financials() {
   return (
     <>
       <PageHeader
-        title="Financials"
+        title="Financials" icon={BarChart3}
         subtitle="Revenue, platform earnings and what drivers still owe."
       />
 

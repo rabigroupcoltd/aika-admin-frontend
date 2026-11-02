@@ -1,3 +1,4 @@
+import { CheckCircle2 } from 'lucide-react';
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import {
@@ -50,7 +51,7 @@ export function KycApprovals() {
   return (
     <>
       <PageHeader
-        title="KYC Approvals"
+        title="KYC Approvals" icon={CheckCircle2}
         subtitle="Drivers waiting to be let onto the platform."
       />
 

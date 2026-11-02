@@ -1,3 +1,4 @@
+import type { WorkHours } from '@/modules/settings/type';
 import type { VehicleType } from '@/modules/orders/type';
 
 export interface AdminSummary {
@@ -90,6 +91,7 @@ export interface LiveDriver {
 
 export interface LiveDrivers {
   generatedAt: string;
+  workHours?: WorkHours;
   counts: {
     online: number;
     offline: number;

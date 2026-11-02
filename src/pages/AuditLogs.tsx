@@ -1,3 +1,4 @@
+import { FileText } from 'lucide-react';
 import { useState } from 'react';
 import {
   Badge,
@@ -39,7 +40,7 @@ export function AuditLogs() {
   return (
     <>
       <PageHeader
-        title="Audit Logs"
+        title="Audit Logs" icon={FileText}
         subtitle="Every state-changing action an administrator has taken."
         action={
           <div className="flex flex-wrap gap-2">

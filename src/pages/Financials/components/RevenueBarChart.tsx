@@ -37,7 +37,7 @@ export function RevenueBarChart({ data, isLoading }: RevenueBarChartProps) {
                 formatter={(value: number) => money(value)}
                 contentStyle={{ borderRadius: 12, border: '1px solid #E5E7EB', fontSize: 13 }}
               />
-              <Bar dataKey="revenue" name="Revenue" fill="#3DB74A" radius={[4, 4, 0, 0]} />
+              <Bar dataKey="revenue" name="Revenue" fill="#0D8A41" radius={[4, 4, 0, 0]} />
             </BarChart>
           </ResponsiveContainer>
         </div>

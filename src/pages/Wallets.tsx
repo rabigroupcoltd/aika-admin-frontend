@@ -1,3 +1,4 @@
+import { Wallet } from 'lucide-react';
 import { useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import {
@@ -26,7 +27,7 @@ export function Wallets() {
   return (
     <>
       <PageHeader
-        title="Wallets & Payouts"
+        title="Wallets & Payouts" icon={Wallet}
         subtitle="What drivers owe on cash fares, and what they're owed back."
         action={
           <div className="inline-flex rounded-lg border border-aiko-dark-200 p-1 dark:border-aiko-dark-700">

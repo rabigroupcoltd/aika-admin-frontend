@@ -1,3 +1,4 @@
+import { Settings as SettingsIcon } from 'lucide-react';
 import { useState } from 'react';
 import { Badge, Button, Card, CardHeader, Input, PageHeader, Spinner } from '@/components/ui';
 import { dateTime, money } from '@/lib/format';
@@ -14,7 +15,7 @@ export function Settings() {
 
   return (
     <>
-      <PageHeader title="Settings" subtitle="How this deployment is configured." />
+      <PageHeader title="Settings" icon={SettingsIcon} subtitle="How this deployment is configured." />
 
       <div className="grid gap-4 lg:grid-cols-2">
         <Card>
@@ -53,6 +54,8 @@ export function Settings() {
           </p>
         </Card>
 
+        <WorkHoursCard />
+
         <PlatformSettingsCard />
 
         <Card>
@@ -81,6 +84,8 @@ export function Settings() {
 
 function PlatformSettingsCard() {
   const { data, isLoading, isError, error, refetch } = useGetPlatformSettingsManager();
+  // Work hours have their own card with time pickers.
+  const numeric = (data ?? []).filter((setting) => setting.format !== 'time');
 
   return (
     <Card>
@@ -98,13 +103,130 @@ function PlatformSettingsCard() {
             Retry
           </Button>
         </div>
-      ) : !data?.length ? (
+      ) : !numeric.length ? (
         <p className="text-sm text-aiko-dark-500">No platform settings found.</p>
       ) : (
         <div className="space-y-4">
-          {data.map((setting) => (
+          {numeric.map((setting) => (
             <SettingRow key={setting.key} setting={setting} />
           ))}
+        </div>
+      )}
+    </Card>
+  );
+}
+
+const SHIFT_START = 'DRIVER_SHIFT_START_MINUTE';
+const SHIFT_END = 'DRIVER_SHIFT_END_MINUTE';
+
+function toTimeInput(minute: number): string {
+  return `${String(Math.floor(minute / 60)).padStart(2, '0')}:${String(minute % 60).padStart(2, '0')}`;
+}
+
+function fromTimeInput(value: string): number | null {
+  const match = /^(\d{1,2}):(\d{2})$/.exec(value);
+  if (!match) return null;
+  return Number(match[1]) * 60 + Number(match[2]);
+}
+
+function to12h(minute: number): string {
+  const h = Math.floor(minute / 60);
+  return `${h % 12 || 12}:${String(minute % 60).padStart(2, '0')} ${h < 12 ? 'AM' : 'PM'}`;
+}
+
+function WorkHoursCard() {
+  const { data, isLoading, isError, error, refetch } = useGetPlatformSettingsManager();
+  const start = data?.find((setting) => setting.key === SHIFT_START);
+  const end = data?.find((setting) => setting.key === SHIFT_END);
+
+  const [startDraft, setStartDraft] = useState<string | null>(null);
+  const [endDraft, setEndDraft] = useState<string | null>(null);
+  const [saveError, setSaveError] = useState<string | null>(null);
+  const { updateSetting, isLoading: saving } = UpdatePlatformSettingManager();
+
+  const startValue = startDraft ?? (start ? toTimeInput(start.value) : '');
+  const endValue = endDraft ?? (end ? toTimeInput(end.value) : '');
+  const startMinute = fromTimeInput(startValue);
+  const endMinute = fromTimeInput(endValue);
+  const dirty =
+    startMinute !== null &&
+    endMinute !== null &&
+    (startMinute !== start?.value || endMinute !== end?.value);
+
+  async function save() {
+    if (startMinute === null || endMinute === null || !start || !end) return;
+    setSaveError(null);
+    try {
+      if (startMinute !== start.value) await updateSetting({ key: SHIFT_START, value: startMinute });
+      if (endMinute !== end.value) await updateSetting({ key: SHIFT_END, value: endMinute });
+      setStartDraft(null);
+      setEndDraft(null);
+    } catch (e) {
+      setSaveError(parseApiError(e));
+    }
+  }
+
+  let summary = '';
+  if (startMinute !== null && endMinute !== null) {
+    summary =
+      startMinute === endMinute
+        ? 'Start and end are the same, so drivers can go online at any hour.'
+        : `Drivers can go online from ${to12h(startMinute)} to ${to12h(endMinute)}${
+            endMinute < startMinute ? ' the next day' : ''
+          }.`;
+  }
+
+  return (
+    <Card>
+      <CardHeader
+        title="Driver work hours"
+        subtitle="Lagos time (GMT+1). Takes effect immediately."
+      />
+
+      {isLoading ? (
+        <Spinner />
+      ) : isError ? (
+        <div className="space-y-2">
+          <p className="text-sm text-red-600">{error?.message ?? 'Could not load settings.'}</p>
+          <Button variant="ghost" onClick={() => void refetch()}>
+            Retry
+          </Button>
+        </div>
+      ) : !start || !end ? (
+        <p className="text-sm text-aiko-dark-500">
+          Work hours are not available on this server yet. Deploy the latest backend.
+        </p>
+      ) : (
+        <div className="space-y-3">
+          <div className="flex flex-wrap items-end gap-3">
+            <label className="text-sm">
+              <span className="mb-1 block text-xs text-aiko-dark-500">Opens</span>
+              <Input
+                type="time"
+                className="w-36"
+                value={startValue}
+                onChange={(event) => setStartDraft(event.target.value)}
+              />
+            </label>
+            <label className="text-sm">
+              <span className="mb-1 block text-xs text-aiko-dark-500">Closes</span>
+              <Input
+                type="time"
+                className="w-36"
+                value={endValue}
+                onChange={(event) => setEndDraft(event.target.value)}
+              />
+            </label>
+            <Button loading={saving} disabled={!dirty} onClick={() => void save()}>
+              Save
+            </Button>
+          </div>
+          <p className="text-sm text-aiko-dark-700 dark:text-aiko-dark-200">{summary}</p>
+          <p className="text-xs text-aiko-dark-500">
+            Outside these hours drivers cannot go online, see open requests or take new orders, and
+            they drop out of dispatch. Drivers can still finish orders they already hold.
+          </p>
+          {saveError ? <p className="text-sm text-red-600">{saveError}</p> : null}
         </div>
       )}
     </Card>

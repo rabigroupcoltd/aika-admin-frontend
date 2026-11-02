@@ -1,5 +1,6 @@
 import { useState } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, useNavigate, useSearchParams } from 'react-router-dom';
+import { Package } from 'lucide-react';
 import {
   Badge,
   Button,
@@ -30,7 +31,11 @@ const STATUS_FILTERS: { value: OrderStatus | ''; label: string }[] = [
 ];
 
 export function Orders() {
-  const [status, setStatus] = useState<OrderStatus | ''>('');
+  const navigate = useNavigate();
+  const [searchParams, setSearchParams] = useSearchParams();
+  const status = (searchParams.get('status') ?? '') as OrderStatus | '';
+  const setStatus = (next: OrderStatus | '') =>
+    setSearchParams(next ? { status: next } : {}, { replace: true });
   const [page, setPage] = useState(1);
 
   const { data, isLoading, isError, error, refetch } = useGetOrdersManager({
@@ -43,6 +48,7 @@ export function Orders() {
     <>
       <PageHeader
         title="Orders"
+        icon={Package}
         subtitle="Every delivery, current and historical."
         action={
           <Select
@@ -67,6 +73,7 @@ export function Orders() {
           <ErrorState message={error?.message ?? 'Could not load orders.'} onRetry={refetch} />
         ) : !data?.result.length ? (
           <EmptyState
+            icon={Package}
             title="No orders here"
             hint={status ? 'Try a different status.' : 'Orders will appear as they are placed.'}
           />
@@ -88,7 +95,8 @@ export function Orders() {
                 {data.result.map((order) => (
                   <tr
                     key={order.id}
-                    className="transition-colors hover:bg-aiko-dark-50 dark:hover:bg-aiko-dark-800/50">
+                    onClick={() => navigate(`/orders/${order.id}`)}
+                    className="cursor-pointer transition-colors hover:bg-aiko-green-50/50 dark:hover:bg-aiko-dark-800/50">
                     <Td>
                       <p className="font-medium">{order.pickupLocation}</p>
                       <p className="text-xs text-aiko-dark-500">→ {order.dropoffLocation}</p>

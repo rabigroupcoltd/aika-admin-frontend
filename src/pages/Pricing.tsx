@@ -1,3 +1,4 @@
+import { Tag } from 'lucide-react';
 import { useState } from 'react';
 import {
   Badge,
@@ -55,7 +56,7 @@ export function Pricing() {
   return (
     <>
       <PageHeader
-        title="Pricing & Rate Card"
+        title="Pricing & Rate Card" icon={Tag}
         subtitle="What every delivery costs, per vehicle type."
       />
 
