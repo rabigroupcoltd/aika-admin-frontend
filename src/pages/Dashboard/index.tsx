@@ -1,4 +1,5 @@
 import { Bike, Package, TrendingDown, TrendingUp, Users as UsersIcon, Wallet } from 'lucide-react';
+import { CountUp } from '@/components/CountUp';
 import { Card, Skeleton, cn } from '@/components/ui';
 import { money } from '@/lib/format';
 import {
@@ -8,7 +9,11 @@ import {
   useGetVehicleSplitManager,
 } from '@/modules/admin/adminController';
 import { useGetCurrentAdminManager } from '@/modules/auth/authController';
+import { useGetUnassignedOrdersManager } from '@/modules/dispatch/dispatchController';
+import { needsAttention } from '@/realtime/chime';
+import { useFallbackInterval } from '@/realtime/RealtimeProvider';
 import { LiveOrdersCard } from './components/LiveOrdersCard';
+import { NEEDS_ATTENTION_SECONDS, NeedsRiderCard } from './components/NeedsRiderCard';
 import { OrdersTrendChart } from './components/OrdersTrendChart';
 import { RecentActivityCard } from './components/RecentActivityCard';
 import { RevenueBarChart } from './components/RevenueBarChart';
@@ -23,6 +28,11 @@ export function Dashboard() {
   const activity = useGetActivityManager({ limit: 15, refetchInterval: 30_000 });
   const { data: admin } = useGetCurrentAdminManager();
   const isAdmin = Boolean(admin?.roles.includes('ADMIN'));
+  const unassigned = useGetUnassignedOrdersManager({
+    enabled: isAdmin,
+    refetchInterval: useFallbackInterval(15_000),
+  });
+  const sinceFetch = Math.max(0, Math.round((Date.now() - unassigned.dataUpdatedAt) / 1000));
 
   if (summary.isLoading) return <DashboardSkeleton />;
 
@@ -33,13 +43,24 @@ export function Dashboard() {
 
   return (
     <>
-      <WelcomeHero name={admin?.name} data={data} isAdmin={isAdmin} />
+      <WelcomeHero
+        name={admin?.name}
+        data={data}
+        isAdmin={isAdmin}
+        needsRider={
+          (unassigned.data ?? []).filter((o) =>
+            needsAttention(o, o.waitingSeconds + sinceFetch, NEEDS_ATTENTION_SECONDS),
+          ).length
+        }
+      />
+
+      {isAdmin ? <NeedsRiderCard orders={unassigned.data} fetchedAt={unassigned.dataUpdatedAt} /> : null}
 
       <div className="mb-6 grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
         <StatCard
           icon={Package}
           label="Orders today"
-          value={data?.orders.today ?? 0}
+          value={<CountUp value={data?.orders.today ?? 0} />}
           spark={orderSpark}
           footer={
             change == null ? (
@@ -62,7 +83,7 @@ export function Dashboard() {
           icon={Wallet}
           label="Revenue today"
           tone="blue"
-          value={money(data?.revenue.today, data?.revenue.currency)}
+          value={<CountUp value={data?.revenue.today ?? 0} format={(n) => money(Math.round(n), data?.revenue.currency)} />}
           spark={revenueSpark}
           footer={<span className="text-aiko-dark-500">{money(data?.revenue.week)} this week</span>}
         />
@@ -70,7 +91,7 @@ export function Dashboard() {
           icon={Bike}
           label="Riders online"
           tone="amber"
-          value={data?.drivers.online ?? '—'}
+          value={data?.drivers.online == null ? '—' : <CountUp value={data.drivers.online} />}
           footer={
             data?.drivers.online == null ? (
               <span className="text-aiko-dark-500">Presence unavailable</span>
@@ -83,7 +104,7 @@ export function Dashboard() {
           icon={UsersIcon}
           label="Users"
           tone="violet"
-          value={(data?.users.total ?? 0).toLocaleString()}
+          value={<CountUp value={data?.users.total ?? 0} />}
           footer={
             <span className="font-semibold text-aiko-green-600 dark:text-aiko-green-300">
               +{data?.users.newThisWeek ?? 0} joined this week

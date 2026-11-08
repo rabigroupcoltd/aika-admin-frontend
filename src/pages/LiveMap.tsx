@@ -6,6 +6,12 @@ import { Button, Card, ErrorState, Input, PageHeader, Select, cn } from '@/compo
 import { humanise } from '@/lib/format';
 import { useGetLiveDriversManager } from '@/modules/admin/adminController';
 import type { LiveDriver, LiveDriverStatus } from '@/modules/admin/type';
+import {
+  useFallbackInterval,
+  useRealtimeEvent,
+  useRealtimeStatus,
+  type AdminDriverLocation,
+} from '@/realtime/RealtimeProvider';
 
 const STALE_MS = 5 * 60 * 1000;
 
@@ -47,8 +53,20 @@ function vehicleName(driver: LiveDriver): string {
 
 export function LiveMap() {
   const [showOffline, setShowOffline] = useState(false);
+  const realtime = useRealtimeStatus();
   const { data, isLoading, isError, error, refetch, isFetching, dataUpdatedAt } = useGetLiveDriversManager({
     includeOffline: showOffline,
+    refetchInterval: useFallbackInterval(30_000),
+  });
+
+  // Positions pushed over the socket, newer than what the last poll returned.
+  const [pushed, setPushed] = useState<Record<string, AdminDriverLocation>>({});
+  useRealtimeEvent<AdminDriverLocation>('ADMIN_DRIVER_LOCATION', (fix) => {
+    setPushed((current) => {
+      const previous = current[fix.driverId];
+      if (previous && Date.parse(previous.recordedAt) >= Date.parse(fix.recordedAt)) return current;
+      return { ...current, [fix.driverId]: fix };
+    });
   });
   const [search, setSearch] = useState('');
   const [statusFilter, setStatusFilter] = useState<LiveDriverStatus | ''>('');
@@ -62,14 +80,29 @@ export function LiveMap() {
 
   const drivers = useMemo(() => {
     const term = search.trim().toLowerCase();
-    return (data?.drivers ?? []).filter((driver) => {
+    const merged = (data?.drivers ?? []).map((driver) => {
+      const fix = pushed[driver.driverId];
+      const polledAt = driver.position?.recordedAt ? Date.parse(driver.position.recordedAt) : 0;
+      if (!fix || Date.parse(fix.recordedAt) <= polledAt) return driver;
+      return {
+        ...driver,
+        position: {
+          lat: fix.lat,
+          lng: fix.lng,
+          heading: fix.heading,
+          recordedAt: fix.recordedAt,
+          source: 'live' as const,
+        },
+      };
+    });
+    return merged.filter((driver) => {
       if (statusFilter && driver.status !== statusFilter) return false;
       if (!term) return true;
       return [driver.name, driver.phone, driver.vehiclePlate]
         .filter(Boolean)
         .some((field) => String(field).toLowerCase().includes(term));
     });
-  }, [data, search, statusFilter]);
+  }, [data, pushed, search, statusFilter]);
 
   const counts = data?.counts;
 
@@ -77,7 +110,11 @@ export function LiveMap() {
     <>
       <PageHeader
         title="Live Map" icon={MapPinned}
-        subtitle="Every rider on shift right now. Refreshes every 30 seconds."
+        subtitle={
+          realtime === 'live'
+            ? 'Every rider on shift, moving as it happens.'
+            : 'Every rider on shift. Updates every 30 seconds while the live feed reconnects.'
+        }
         action={
           <div className="flex items-center gap-3 text-sm text-aiko-dark-500">
             {dataUpdatedAt ? <span>Updated {since(new Date(dataUpdatedAt).toISOString(), now)}</span> : null}

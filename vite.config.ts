@@ -24,6 +24,12 @@ export default defineConfig({
         target: process.env.VITE_API_PROXY || 'http://localhost:3000',
         changeOrigin: true,
       },
+      // The realtime socket (namespace /ride) is served beside the API.
+      '/socket.io': {
+        target: process.env.VITE_API_PROXY || 'http://localhost:3000',
+        changeOrigin: true,
+        ws: true,
+      },
     },
   },
 });

@@ -1,4 +1,5 @@
-import { ArrowLeft } from 'lucide-react';
+import { ArrowLeft, UserRoundPlus } from 'lucide-react';
+import { AssignRiderDialog } from '@/components/AssignRiderDialog';
 import { useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import {
@@ -13,6 +14,7 @@ import {
 } from '@/components/ui';
 import { dateTime, humanise, money, orderTone } from '@/lib/format';
 import { useGetEntityHistoryManager } from '@/modules/audit/auditController';
+import { useGetCurrentAdminManager } from '@/modules/auth/authController';
 import { CancelOrderManager, useGetOrderByIdManager } from '@/modules/orders/ordersController';
 import { parseApiError } from '@/utils/parseApiError';
 
@@ -22,6 +24,9 @@ export function OrderDetail() {
   const { id = '' } = useParams();
   const [reason, setReason] = useState('');
   const [cancelError, setCancelError] = useState<string | null>(null);
+  const [assignOpen, setAssignOpen] = useState(false);
+  const { data: admin } = useGetCurrentAdminManager();
+  const isAdmin = Boolean(admin?.roles.includes('ADMIN'));
 
   const { data: order, isLoading, isError, error, refetch } = useGetOrderByIdManager({
     orderId: id,
@@ -61,7 +66,30 @@ export function OrderDetail() {
       <PageHeader
         title={`${order.pickupLocation} → ${order.dropoffLocation}`}
         subtitle={`Placed ${dateTime(order.createdAt)}`}
-        action={<Badge tone={orderTone(order.status)}>{humanise(order.status)}</Badge>}
+        action={
+          <div className="flex flex-wrap items-center gap-2">
+            {order.assignedById ? (
+              <Badge tone="blue" dot={false}>
+                Assigned by admin
+              </Badge>
+            ) : null}
+            <Badge tone={orderTone(order.status)}>{humanise(order.status)}</Badge>
+            {isAdmin &&
+            !order.driverId &&
+            (order.status === 'SEARCHING_FOR_DRIVER' || order.status === 'NO_DRIVER_FOUND') ? (
+              <Button size="sm" onClick={() => setAssignOpen(true)}>
+                <UserRoundPlus className="h-3.5 w-3.5" />
+                {order.status === 'NO_DRIVER_FOUND' ? 'Revive & assign rider' : 'Assign rider'}
+              </Button>
+            ) : null}
+          </div>
+        }
+      />
+
+      <AssignRiderDialog
+        orderId={assignOpen ? order.id : null}
+        revive={order.status === 'NO_DRIVER_FOUND'}
+        onClose={() => setAssignOpen(false)}
       />
 
       <div className="grid gap-4 lg:grid-cols-3">

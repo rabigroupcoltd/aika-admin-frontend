@@ -67,6 +67,23 @@
   }
 }
 
+/* The pulsing halo behind the selected rider on the live map. */
+.rider-halo-icon {
+  background: transparent;
+  border: none;
+}
+.rider-halo {
+  display: block;
+  width: 56px;
+  height: 56px;
+  border-radius: 9999px;
+  background: rgba(13, 138, 65, 0.25);
+  animation: aiko-pulse-ring 1.8s ease-out infinite;
+}
+@media (prefers-reduced-motion: reduce) {
+  .rider-halo { animation: none; }
+}
+
 /* Leaflet popups, in the dashboard's shape. */
 .leaflet-popup-content-wrapper {
   border-radius: 14px;

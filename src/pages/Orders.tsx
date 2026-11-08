@@ -1,6 +1,8 @@
 import { useState } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
-import { Package } from 'lucide-react';
+import { Package, UserRoundPlus } from 'lucide-react';
+import { AssignRiderDialog } from '@/components/AssignRiderDialog';
+import { useGetCurrentAdminManager } from '@/modules/auth/authController';
 import {
   Badge,
   Button,
@@ -37,6 +39,9 @@ export function Orders() {
   const setStatus = (next: OrderStatus | '') =>
     setSearchParams(next ? { status: next } : {}, { replace: true });
   const [page, setPage] = useState(1);
+  const [assigning, setAssigning] = useState<{ id: string; revive: boolean } | null>(null);
+  const { data: admin } = useGetCurrentAdminManager();
+  const isAdmin = Boolean(admin?.roles.includes('ADMIN'));
 
   const { data, isLoading, isError, error, refetch } = useGetOrdersManager({
     status: status || undefined,
@@ -114,12 +119,27 @@ export function Orders() {
                     <Td className="whitespace-nowrap text-xs text-aiko-dark-500">
                       {dateTime(order.createdAt)}
                     </Td>
-                    <Td>
-                      <Link
-                        to={`/orders/${order.id}`}
-                        className="text-sm font-medium text-aiko-green-600 hover:underline">
-                        View
-                      </Link>
+                    <Td className="text-right">
+                      {isAdmin &&
+                      !order.driverId &&
+                      (order.status === 'SEARCHING_FOR_DRIVER' || order.status === 'NO_DRIVER_FOUND') ? (
+                        <Button
+                          size="sm"
+                          variant={order.status === 'NO_DRIVER_FOUND' ? 'outline' : 'primary'}
+                          onClick={(event) => {
+                            event.stopPropagation();
+                            setAssigning({ id: order.id, revive: order.status === 'NO_DRIVER_FOUND' });
+                          }}>
+                          <UserRoundPlus className="h-3.5 w-3.5" />
+                          Assign
+                        </Button>
+                      ) : (
+                        <Link
+                          to={`/orders/${order.id}`}
+                          className="text-sm font-medium text-aiko-green-600 hover:underline">
+                          View
+                        </Link>
+                      )}
                     </Td>
                   </tr>
                 ))}
@@ -148,6 +168,12 @@ export function Orders() {
           </>
         )}
       </Card>
+
+      <AssignRiderDialog
+        orderId={assigning?.id ?? null}
+        revive={assigning?.revive}
+        onClose={() => setAssigning(null)}
+      />
     </>
   );
 }

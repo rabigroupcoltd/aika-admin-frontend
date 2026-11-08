@@ -1,6 +1,7 @@
 import { ArrowRight, Bike, PackageCheck, Search } from 'lucide-react';
 import type { ComponentType } from 'react';
 import { Link } from 'react-router-dom';
+import { CountUp } from '@/components/CountUp';
 import { Card, CardHeader, cn } from '@/components/ui';
 import type { AdminSummary } from '@/modules/admin/type';
 
@@ -104,7 +105,9 @@ function Stage({
       </span>
       <div className="min-w-0 flex-1">
         <div className="flex items-baseline gap-2">
-          <span className="tabular text-2xl font-bold text-aiko-dark-900 dark:text-white">{value}</span>
+          <span className="tabular text-2xl font-bold text-aiko-dark-900 dark:text-white">
+            <CountUp value={value} />
+          </span>
           <span className="text-sm font-semibold text-aiko-dark-700 dark:text-aiko-dark-200">{label}</span>
         </div>
         <p className="truncate text-xs text-aiko-dark-500">{hint}</p>

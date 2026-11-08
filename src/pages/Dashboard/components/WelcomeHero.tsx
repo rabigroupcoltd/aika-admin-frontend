@@ -1,5 +1,6 @@
-import { AlertTriangle, ArrowRight, CheckCircle2, MapPinned, Package } from 'lucide-react';
+import { AlertTriangle, ArrowRight, CheckCircle2, MapPinned, Package, UserRoundPlus } from 'lucide-react';
 import { Link } from 'react-router-dom';
+import { CountUp } from '@/components/CountUp';
 import { money } from '@/lib/format';
 import type { AdminSummary } from '@/modules/admin/type';
 
@@ -13,10 +14,13 @@ export function WelcomeHero({
   name,
   data,
   isAdmin,
+  needsRider = 0,
 }: {
   name: string | null | undefined;
   data?: AdminSummary;
   isAdmin: boolean;
+  /** Orders with no rider that an admin should step in on. */
+  needsRider?: number;
 }) {
   const now = new Date();
   const firstName = name?.trim().split(/\s+/)[0];
@@ -55,11 +59,15 @@ export function WelcomeHero({
         <p className="mt-2 max-w-xl text-sm text-white/85 sm:text-base">
           {data ? (
             <>
-              <strong className="font-bold text-white">{data.orders.today}</strong> order
+              <strong className="font-bold text-white"><CountUp value={data.orders.today} /></strong> order
               {data.orders.today === 1 ? '' : 's'} today,{' '}
-              <strong className="font-bold text-white">{money(data.revenue.today, data.revenue.currency)}</strong> in
+              <strong className="font-bold text-white">
+                <CountUp value={data.revenue.today} format={(n) => money(Math.round(n), data.revenue.currency)} />
+              </strong> in
               revenue and{' '}
-              <strong className="font-bold text-aiko-lime-400">{data.drivers.online ?? '—'}</strong> rider
+              <strong className="font-bold text-aiko-lime-400">
+                {data.drivers.online == null ? '—' : <CountUp value={data.drivers.online} />}
+              </strong> rider
               {data.drivers.online === 1 ? '' : 's'} on the road.
             </>
           ) : (
@@ -67,8 +75,17 @@ export function WelcomeHero({
           )}
         </p>
 
-        {pendingKyc > 0 || urgent > 0 ? (
+        {needsRider > 0 || pendingKyc > 0 || urgent > 0 ? (
           <div className="mt-5 flex flex-wrap gap-2">
+            {needsRider > 0 ? (
+              <a
+                href="#needs-rider"
+                className="group inline-flex items-center gap-2 rounded-full bg-white px-4 py-2 text-sm font-bold text-red-600 transition-transform hover:-translate-y-0.5">
+                <UserRoundPlus className="h-4 w-4" />
+                {needsRider} order{needsRider === 1 ? '' : 's'} need{needsRider === 1 ? 's' : ''} a rider
+                <ArrowRight className="h-4 w-4 transition-transform group-hover:translate-x-0.5" />
+              </a>
+            ) : null}
             {pendingKyc > 0 && isAdmin ? (
               <Link
                 to="/kyc"

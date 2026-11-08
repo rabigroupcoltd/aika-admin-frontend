@@ -56,6 +56,11 @@ export interface Order {
   platformFee: number;
   driverEarnings: number;
   cancellationReason: string | null;
+  /** Set when an admin assigned the order rather than a rider claiming it. */
+  assignedById?: string | null;
+  assignedAt?: string | null;
+  declinedByDriverId?: string | null;
+  declinedAt?: string | null;
   createdAt: string;
   updatedAt: string;
   user?: UserSummary;

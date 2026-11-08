@@ -1,4 +1,4 @@
-import { Menu, Moon, Search, Sun } from 'lucide-react';
+import { Bell, BellOff, Menu, Moon, Search, Sun } from 'lucide-react';
 import { useEffect, useMemo, useState } from 'react';
 import { Link, Outlet, useLocation, useNavigate } from 'react-router-dom';
 import { cn } from '@/components/ui';
@@ -6,11 +6,31 @@ import { useTheme } from '@/hooks/useTheme';
 import { clearToken } from '@/constants/api_management/MyHttpHelperWithToken';
 import { useGetAdminSummaryManager } from '@/modules/admin/adminController';
 import { useGetCurrentAdminManager } from '@/modules/auth/authController';
+import { useGetUnassignedOrdersManager } from '@/modules/dispatch/dispatchController';
+import { NEEDS_ATTENTION_SECONDS } from '@/pages/Dashboard/components/NeedsRiderCard';
+import { needsAttention, useChimeMuted, useNeedsRiderChime } from '@/realtime/chime';
+import {
+  RealtimeProvider,
+  useFallbackInterval,
+  useRealtimeStatus,
+  type RealtimeStatus,
+} from '@/realtime/RealtimeProvider';
 import { AppSidebar } from './AppSidebar';
 import { CommandPalette } from './CommandPalette';
 import { navSections } from './nav';
 
 export function AppLayout() {
+  const { data: currentAdmin } = useGetCurrentAdminManager();
+  const isAdmin = Boolean(currentAdmin?.roles.includes('ADMIN'));
+
+  return (
+    <RealtimeProvider enabled={isAdmin}>
+      <LayoutShell />
+    </RealtimeProvider>
+  );
+}
+
+function LayoutShell() {
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const [paletteOpen, setPaletteOpen] = useState(false);
   const { theme, toggle } = useTheme();
@@ -21,6 +41,31 @@ export function AppLayout() {
 
   const { data: currentAdmin } = useGetCurrentAdminManager();
   const isAdmin = Boolean(currentAdmin?.roles.includes('ADMIN'));
+
+  const realtime = useRealtimeStatus();
+  const unassignedInterval = useFallbackInterval(15_000);
+  const { data: unassigned, dataUpdatedAt: unassignedAt } = useGetUnassignedOrdersManager({
+    enabled: isAdmin,
+    refetchInterval: unassignedInterval,
+  });
+  const elapsed = Math.max(0, Math.round((Date.now() - unassignedAt) / 1000));
+  const needsRider = (unassigned ?? []).filter((o) =>
+    needsAttention(o, o.waitingSeconds + elapsed, NEEDS_ATTENTION_SECONDS),
+  ).length;
+
+  const [muted, toggleMuted] = useChimeMuted();
+  useNeedsRiderChime({
+    orders: isAdmin ? unassigned : undefined,
+    fetchedAt: unassignedAt,
+    thresholdSeconds: NEEDS_ATTENTION_SECONDS,
+    muted,
+  });
+
+  // Show stuck orders in the tab title too, so they are seen from another tab.
+  useEffect(() => {
+    const base = 'Aiko Admin';
+    document.title = needsRider ? `(${needsRider}) Needs a rider · ${base}` : base;
+  }, [needsRider]);
 
   const counts = { pendingKyc: summary?.drivers.pendingKyc, openTickets: summary?.support.open };
   const sections = useMemo(
@@ -94,6 +139,15 @@ export function AppLayout() {
           </button>
 
           <div className="ml-auto flex items-center gap-2">
+            {needsRider > 0 ? (
+              <Link
+                to="/"
+                className="flex items-center gap-2 rounded-full bg-red-600 px-3 py-1.5 text-xs font-bold text-white shadow-sm transition-colors hover:bg-red-700">
+                <span className="live-dot h-2 w-2 rounded-full bg-current text-white" />
+                {needsRider} need{needsRider === 1 ? 's' : ''} a rider
+              </Link>
+            ) : null}
+
             {summary ? (
               <div className="hidden items-center gap-2 lg:flex">
                 <LivePill
@@ -111,6 +165,19 @@ export function AppLayout() {
                   pulse={(summary.drivers.online ?? 0) > 0}
                 />
               </div>
+            ) : null}
+
+            {isAdmin ? <LiveBadge status={realtime} /> : null}
+
+            {isAdmin ? (
+              <button
+                onClick={toggleMuted}
+                aria-label={muted ? 'Turn on the alert sound' : 'Turn off the alert sound'}
+                aria-pressed={!muted}
+                title={muted ? 'Alert sound off' : 'Alert sound on — plays when an order needs a rider'}
+                className="rounded-xl p-2.5 text-aiko-dark-500 transition-colors hover:bg-aiko-dark-100 hover:text-aiko-dark-800 dark:text-aiko-dark-300 dark:hover:bg-aiko-dark-800 dark:hover:text-white">
+                {muted ? <BellOff className="h-[18px] w-[18px]" /> : <Bell className="h-[18px] w-[18px]" />}
+              </button>
             ) : null}
 
             <button
@@ -132,6 +199,25 @@ export function AppLayout() {
 
       <CommandPalette open={paletteOpen} onClose={() => setPaletteOpen(false)} sections={sections} />
     </div>
+  );
+}
+
+function LiveBadge({ status }: { status: RealtimeStatus }) {
+  const live = status === 'live';
+  return (
+    <span
+      title={live ? 'Updates arrive the moment they happen' : 'Reconnecting — checking for updates every few seconds'}
+      className="hidden items-center gap-1.5 rounded-full px-2 py-1 text-[11px] font-semibold sm:flex">
+      <span
+        className={cn(
+          'h-2 w-2 rounded-full bg-current',
+          live ? 'live-dot text-aiko-green-500' : 'text-aiko-dark-300 dark:text-aiko-dark-600',
+        )}
+      />
+      <span className={live ? 'text-aiko-green-700 dark:text-aiko-green-300' : 'text-aiko-dark-400'}>
+        {live ? 'Live' : 'Reconnecting'}
+      </span>
+    </span>
   );
 }
 
