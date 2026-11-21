@@ -26,8 +26,9 @@ export const useGetOrdersManager = ({
       try {
         const response = await AxiosWithToken.get<ApiResponse<PagedResponse<Order>>>('/orders', {
           params: {
-            page,
+            // The API pages by offset; it rejects an unknown `page` field.
             limit,
+            offset: (Math.max(page, 1) - 1) * limit,
             ...(status && { status }),
             ...(vehicleType && { vehicleType }),
             ...(driverId && { driverId }),
