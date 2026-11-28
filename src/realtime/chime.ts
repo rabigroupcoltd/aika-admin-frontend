@@ -32,9 +32,15 @@ if (typeof window !== 'undefined') {
  * Two soft rising notes (E5 → A5), built from sine waves so no audio file is
  * needed. Silently does nothing if the browser has not allowed audio yet.
  */
+let lastChimeAt = 0;
+
 export function playChime(): void {
   const ctx = audio();
   if (!ctx || ctx.state !== 'running') return;
+
+  // One event can trigger both the needs-rider chime and an alert chime.
+  if (Date.now() - lastChimeAt < 1500) return;
+  lastChimeAt = Date.now();
 
   const now = ctx.currentTime;
   [

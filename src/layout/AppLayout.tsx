@@ -1,4 +1,4 @@
-import { Bell, BellOff, Menu, Moon, Search, Sun } from 'lucide-react';
+import { Menu, Moon, Search, Sun } from 'lucide-react';
 import { useEffect, useMemo, useState } from 'react';
 import { Link, Outlet, useLocation, useNavigate } from 'react-router-dom';
 import { cn } from '@/components/ui';
@@ -15,6 +15,8 @@ import {
   useRealtimeStatus,
   type RealtimeStatus,
 } from '@/realtime/RealtimeProvider';
+import { disableDesktopAlerts } from '@/realtime/webPush';
+import { AlertsBell } from './AlertsBell';
 import { AppSidebar } from './AppSidebar';
 import { CommandPalette } from './CommandPalette';
 import { navSections } from './nav';
@@ -85,7 +87,9 @@ function LayoutShell() {
     return () => window.removeEventListener('keydown', onKey);
   }, []);
 
-  function signOut() {
+  async function signOut() {
+    // Stop web pushes to this browser first; that call still needs the auth token.
+    await Promise.race([disableDesktopAlerts(), new Promise((resolve) => setTimeout(resolve, 2500))]);
     clearToken();
     navigate('/login', { replace: true });
   }
@@ -169,16 +173,7 @@ function LayoutShell() {
 
             {isAdmin ? <LiveBadge status={realtime} /> : null}
 
-            {isAdmin ? (
-              <button
-                onClick={toggleMuted}
-                aria-label={muted ? 'Turn on the alert sound' : 'Turn off the alert sound'}
-                aria-pressed={!muted}
-                title={muted ? 'Alert sound off' : 'Alert sound on — plays when an order needs a rider'}
-                className="rounded-xl p-2.5 text-aiko-dark-500 transition-colors hover:bg-aiko-dark-100 hover:text-aiko-dark-800 dark:text-aiko-dark-300 dark:hover:bg-aiko-dark-800 dark:hover:text-white">
-                {muted ? <BellOff className="h-[18px] w-[18px]" /> : <Bell className="h-[18px] w-[18px]" />}
-              </button>
-            ) : null}
+            {isAdmin ? <AlertsBell muted={muted} onToggleMuted={toggleMuted} /> : null}
 
             <button
               onClick={toggle}

@@ -12,10 +12,12 @@ import {
 import { io, type Socket } from 'socket.io-client';
 import { getToken } from '@/constants/api_management/MyHttpHelperWithToken';
 import { DISPATCH_QUERY_KEY } from '@/modules/dispatch/dispatchController';
+import { DRIVERS_QUERY_KEY } from '@/modules/drivers/driversController';
 import { ORDERS_QUERY_KEY } from '@/modules/orders/ordersController';
+import { USERS_QUERY_KEY } from '@/modules/users/usersController';
 
 /** Codes the server sends to the `admin` room (see backend websocket-events.ts). */
-export type AdminCode = 'ADMIN_ORDER' | 'ADMIN_DRIVER_LOCATION' | 'ADMIN_DRIVER_STATUS';
+export type AdminCode = 'ADMIN_ORDER' | 'ADMIN_DRIVER_LOCATION' | 'ADMIN_DRIVER_STATUS' | 'ADMIN_ALERT';
 
 export interface AdminDriverLocation {
   driverId: string;
@@ -128,6 +130,11 @@ export function RealtimeProvider({ enabled, children }: { enabled: boolean; chil
         invalidate([DISPATCH_QUERY_KEY], [ORDERS_QUERY_KEY], ['admin', 'summary'], ['admin', 'live-drivers'], ['admin', 'activity']);
       } else if (code === 'ADMIN_DRIVER_STATUS') {
         invalidate(['admin', 'live-drivers'], ['admin', 'summary']);
+      } else if (code === 'ADMIN_ALERT') {
+        const kind = (envelope.data as { kind?: string } | null)?.kind;
+        if (kind === 'USER_REGISTERED' || kind === 'KYC_SUBMITTED') {
+          invalidate([USERS_QUERY_KEY], [DRIVERS_QUERY_KEY], ['admin', 'summary']);
+        }
       }
       listeners.current.get(code)?.forEach((listener) => listener(envelope.data));
     });
