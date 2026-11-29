@@ -107,9 +107,13 @@ function PlatformSettingsCard() {
         <p className="text-sm text-aiko-dark-500">No platform settings found.</p>
       ) : (
         <div className="space-y-4">
-          {numeric.map((setting) => (
-            <SettingRow key={setting.key} setting={setting} />
-          ))}
+          {numeric.map((setting) =>
+            setting.format === 'toggle' ? (
+              <ToggleSettingRow key={setting.key} setting={setting} />
+            ) : (
+              <SettingRow key={setting.key} setting={setting} />
+            ),
+          )}
         </div>
       )}
     </Card>
@@ -282,6 +286,55 @@ function SettingRow({ setting }: { setting: PlatformSetting }) {
         </Button>
       </div>
 
+      {saveError ? <p className="mt-2 text-sm text-red-600">{saveError}</p> : null}
+    </div>
+  );
+}
+
+function ToggleSettingRow({ setting }: { setting: PlatformSetting }) {
+  const [saveError, setSaveError] = useState<string | null>(null);
+  const { updateSetting, isLoading: saving } = UpdatePlatformSettingManager();
+  const on = setting.value === 1;
+
+  async function flip() {
+    setSaveError(null);
+    try {
+      await updateSetting({ key: setting.key, value: on ? 0 : 1 });
+    } catch (e) {
+      setSaveError(parseApiError(e));
+    }
+  }
+
+  return (
+    <div className="rounded-lg border border-aiko-dark-100 p-3 dark:border-aiko-dark-800">
+      <div className="flex items-center justify-between gap-3">
+        <div className="min-w-0">
+          <p className="text-sm font-medium text-aiko-dark-900 dark:text-white">
+            {setting.label ?? setting.key}
+          </p>
+          <p className="text-xs text-aiko-dark-500">
+            {on ? 'On' : 'Off'}
+            {setting.updatedAt ? ` · changed ${dateTime(setting.updatedAt)}` : ''}
+          </p>
+        </div>
+        <button
+          type="button"
+          role="switch"
+          aria-checked={on}
+          aria-label={setting.label ?? setting.key}
+          disabled={saving}
+          onClick={() => void flip()}
+          className={`relative inline-flex h-6 w-11 shrink-0 items-center rounded-full transition-colors disabled:opacity-50 ${
+            on ? 'bg-aiko-green-600' : 'bg-aiko-dark-300 dark:bg-aiko-dark-700'
+          }`}>
+          <span
+            className={`inline-block h-5 w-5 rounded-full bg-white shadow transition-transform ${
+              on ? 'translate-x-5' : 'translate-x-0.5'
+            }`}
+          />
+        </button>
+      </div>
+      <p className="mt-1 text-xs text-aiko-dark-500">{setting.description}</p>
       {saveError ? <p className="mt-2 text-sm text-red-600">{saveError}</p> : null}
     </div>
   );

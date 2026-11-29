@@ -4,8 +4,8 @@ export interface PlatformSetting {
   value: number;
   min?: number;
   max?: number | null;
-  /** 'time' values are minutes past midnight, Lagos time. */
-  format?: 'number' | 'time';
+  /** 'time' values are minutes past midnight, Lagos time. 'toggle' values are 0 (off) or 1 (on). */
+  format?: 'number' | 'time' | 'toggle';
   description: string;
   updatedAt: string | null;
 }
