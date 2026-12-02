@@ -6,7 +6,6 @@ export function ProfileSide({ user }: { user: UserOverview }) {
   const rows: { label: string; value: string }[] = [
     { label: 'Phone', value: user.phone ?? '—' },
     { label: 'Email', value: user.email ?? '—' },
-    { label: 'Date of birth', value: user.dob ? shortDate(user.dob) : '—' },
     { label: 'Signed in with', value: humanise(user.authProvider.replace('FIREBASE_', '')) },
     { label: 'Joined', value: shortDate(user.createdAt) },
     { label: 'Last sign-in', value: user.lastLoginAt ? shortDate(user.lastLoginAt) : '—' },

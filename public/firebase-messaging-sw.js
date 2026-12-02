@@ -1,7 +1,7 @@
 /* Aiko Admin — web push service worker.
  *
  * The backend sends data-only FCM messages ({ title, body, link, tag, ... }).
- * When a dashboard tab is on screen the socket already showed the alert in the
+ * When a dashboard tab has focus the socket already showed the alert in the
  * page, so we stay quiet; otherwise we show a desktop notification.
  * Deliberately has no Firebase import: FCM delivers through the standard Push
  * API, and the page uses this registration to get its FCM token.
@@ -33,8 +33,10 @@ self.addEventListener('push', (event) => {
 
   event.waitUntil(
     self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then((windows) => {
-      const onScreen = windows.some((client) => client.visibilityState === 'visible');
-      if (onScreen) return undefined;
+      // Only stay quiet when the admin is actually using the dashboard. A window
+      // left open behind another app still reports "visible", so check focus.
+      const inUse = windows.some((client) => client.focused);
+      if (inUse) return undefined;
       return self.registration.showNotification(title, options);
     }),
   );

@@ -73,17 +73,25 @@ export interface DirectoryCounts {
 
 export interface DirectoryResponse {
   counts: DirectoryCounts;
+  totalItems: number;
+  totalPages: number;
+  currentPage: number;
   result: DirectoryUser[];
 }
+
+/** ONLINE, OFFLINE and DEBT_LOCKED apply to the Drivers tab only. */
+export type DirectoryStatus = 'ACTIVE' | 'BLOCKED' | 'ONLINE' | 'OFFLINE' | 'DEBT_LOCKED';
 
 export interface DirectoryParams {
   type: DirectoryType;
   search?: string;
   approval?: DriverApproval | '';
+  status?: DirectoryStatus | '';
+  page?: number;
+  limit?: number;
 }
 
 export interface UserOverview extends Omit<DirectoryUser, 'driver' | 'passengerTrips'> {
-  dob: string | null;
   livenessPassedAt: string | null;
   onboardingCompletedAt: string | null;
   driver:

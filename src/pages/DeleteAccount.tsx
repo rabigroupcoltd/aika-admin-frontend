@@ -163,7 +163,7 @@ export function DeleteAccount() {
         <section className={card}>
           <h2 className="mb-3 text-lg font-semibold text-aiko-dark-900 dark:text-white">What gets deleted</h2>
           <ul className="list-disc space-y-1 pl-5">
-            <li>Your name, email address, phone number and date of birth</li>
+            <li>Your name, email address and phone number</li>
             <li>Your profile photo and, for riders, your licence, ID and vehicle photos</li>
             <li>Saved addresses, device notification tokens and your sign-in link</li>
             <li>For riders: your location history and vehicle details</li>

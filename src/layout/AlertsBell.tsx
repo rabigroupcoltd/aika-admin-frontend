@@ -52,9 +52,18 @@ function useAlertFeed(muted: boolean) {
 
     if (!muted) playChime();
 
-    if (document.visibilityState === 'visible') {
+    // "Visible" is not enough: a dashboard window behind another app still
+    // counts as visible on Windows. Only treat it as seen when it has focus.
+    const beingLookedAt = document.visibilityState === 'visible' && document.hasFocus();
+
+    if (beingLookedAt) {
       showToast.info(alert.title);
-    } else if (desktopRef.current === 'tab-only' && Notification.permission === 'granted') {
+    } else if (
+      // With web push on, the service worker shows it; otherwise the page does.
+      desktopRef.current !== 'on' &&
+      'Notification' in window &&
+      Notification.permission === 'granted'
+    ) {
       try {
         const notification = new Notification(alert.title, {
           body: alert.body,

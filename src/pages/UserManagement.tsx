@@ -23,7 +23,12 @@ import {
   BlockUserManager,
   useGetUserDirectoryManager,
 } from '@/modules/users/usersController';
-import type { DirectoryType, DirectoryUser, DriverApproval } from '@/modules/users/type';
+import type {
+  DirectoryStatus,
+  DirectoryType,
+  DirectoryUser,
+  DriverApproval,
+} from '@/modules/users/type';
 import { CreateStaffCard } from '@/components/CreateStaffCard';
 import { parseApiError } from '@/utils/parseApiError';
 
@@ -47,17 +52,60 @@ const APPROVAL_TONE: Record<DriverApproval, 'green' | 'amber' | 'red' | 'neutral
   REJECTED: 'red',
 };
 
+const STATUS_OPTIONS: { value: DirectoryStatus; label: string; driversOnly?: boolean }[] = [
+  { value: 'ACTIVE', label: 'Active' },
+  { value: 'BLOCKED', label: 'Blocked' },
+  { value: 'ONLINE', label: 'Online', driversOnly: true },
+  { value: 'OFFLINE', label: 'Offline', driversOnly: true },
+  { value: 'DEBT_LOCKED', label: 'Debt limit reached', driversOnly: true },
+];
+
+const PAGE_SIZE = 25;
+const SEARCH_DELAY_MS = 300;
+
 export function UserManagement() {
   const navigate = useNavigate();
   const [params, setParams] = useSearchParams();
   const tab = TABS.find((t) => t.param === params.get('tab')) ?? TABS[0];
 
-  const [search, setSearch] = useState('');
-  const [approval, setApproval] = useState<DriverApproval | ''>(
-    (params.get('approval') as DriverApproval | null) ?? '',
-  );
+  // Filters and page live in the URL, so returning from a profile keeps them.
+  const search = params.get('q') ?? '';
+  const approval = (params.get('approval') ?? '') as DriverApproval | '';
+  const status = (params.get('status') ?? '') as DirectoryStatus | '';
+  const page = Math.max(1, Number(params.get('page')) || 1);
+
+  const [searchInput, setSearchInput] = useState(search);
   const [showCreateStaff, setShowCreateStaff] = useState(false);
   const [actionError, setActionError] = useState<string | null>(null);
+
+  /** Changes URL params; any filter change goes back to page 1. */
+  function updateParams(changes: Record<string, string | null>, resetPage = true) {
+    setParams(
+      (previous) => {
+        const next = new URLSearchParams(previous);
+        for (const [key, value] of Object.entries(changes)) {
+          if (value) next.set(key, value);
+          else next.delete(key);
+        }
+        if (resetPage) next.delete('page');
+        return next;
+      },
+      { replace: true },
+    );
+  }
+
+  // Wait for a pause in typing before searching.
+  useEffect(() => {
+    if (searchInput.trim() === search) return;
+    const timer = setTimeout(() => updateParams({ q: searchInput.trim() || null }), SEARCH_DELAY_MS);
+    return () => clearTimeout(timer);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [searchInput]);
+
+  // Keep the box in step when the URL changes underneath it (tab switch, back button).
+  useEffect(() => {
+    setSearchInput((current) => (current.trim() === search ? current : search));
+  }, [search]);
 
   const { data: currentAdmin } = useGetCurrentAdminManager();
   const isAdmin = Boolean(currentAdmin?.roles.includes('ADMIN'));
@@ -66,15 +114,32 @@ export function UserManagement() {
     type: tab.key,
     search,
     approval: tab.key === 'DRIVER' ? approval : '',
+    status,
+    page,
+    limit: PAGE_SIZE,
   });
+
+  // Blocking or approving can shrink the list; don't strand the admin past the end.
+  useEffect(() => {
+    if (data && page > data.totalPages) {
+      updateParams({ page: data.totalPages > 1 ? String(data.totalPages) : null }, false);
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [data, page]);
 
   const { approveKyc } = ApproveKycManager();
   const { blockUser } = BlockUserManager();
 
+  const statusOptions = STATUS_OPTIONS.filter((option) => !option.driversOnly || tab.key === 'DRIVER');
+  const filtered = Boolean(search || approval || status);
+
   function selectTab(param: string) {
     setParams({ tab: param });
-    setApproval('');
-    setSearch('');
+    setSearchInput('');
+  }
+
+  function goToPage(next: number) {
+    updateParams({ page: next > 1 ? String(next) : null }, false);
   }
 
   async function run(action: () => Promise<unknown>) {
@@ -140,16 +205,34 @@ export function UserManagement() {
           <div className="relative min-w-[220px] flex-1 sm:max-w-xs">
             <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-aiko-dark-400" />
             <Input
-              value={search}
-              onChange={(event) => setSearch(event.target.value)}
-              placeholder={`Search ${tab.label.toLowerCase()}…`}
+              type="search"
+              value={searchInput}
+              onChange={(event) => setSearchInput(event.target.value)}
+              placeholder={
+                tab.key === 'DRIVER'
+                  ? 'Search name, phone, email or plate…'
+                  : 'Search name, phone or email…'
+              }
+              aria-label={`Search ${tab.label.toLowerCase()}`}
               className="pl-9"
             />
           </div>
+          <Select
+            value={status}
+            aria-label="Filter by status"
+            onChange={(event) => updateParams({ status: event.target.value || null })}>
+            <option value="">All statuses</option>
+            {statusOptions.map((option) => (
+              <option key={option.value} value={option.value}>
+                {option.label}
+              </option>
+            ))}
+          </Select>
           {tab.key === 'DRIVER' ? (
             <Select
               value={approval}
-              onChange={(event) => setApproval(event.target.value as DriverApproval | '')}>
+              aria-label="Filter by approval"
+              onChange={(event) => updateParams({ approval: event.target.value || null })}>
               <option value="">All approval states</option>
               {(Object.keys(APPROVAL_LABEL) as DriverApproval[]).map((key) => (
                 <option key={key} value={key}>
@@ -158,6 +241,16 @@ export function UserManagement() {
               ))}
             </Select>
           ) : null}
+          {filtered ? (
+            <Button
+              variant="outline"
+              onClick={() => {
+                setSearchInput('');
+                updateParams({ q: null, status: null, approval: null });
+              }}>
+              Clear
+            </Button>
+          ) : null}
         </div>
       </div>
 
@@ -165,14 +258,14 @@ export function UserManagement() {
         <div className="mb-4 flex flex-wrap gap-2 text-sm">
           {counts.pendingDrivers > 0 ? (
             <button
-              onClick={() => setApproval('PENDING')}
+              onClick={() => updateParams({ approval: 'PENDING' })}
               className="rounded-full bg-amber-50 px-3 py-1 font-medium text-amber-700 hover:bg-amber-100 dark:bg-amber-900/30 dark:text-amber-300">
               {counts.pendingDrivers} waiting for approval →
             </button>
           ) : null}
           {counts.notSubmitted > 0 ? (
             <button
-              onClick={() => setApproval('NOT_SUBMITTED')}
+              onClick={() => updateParams({ approval: 'NOT_SUBMITTED' })}
               className="rounded-full bg-aiko-dark-100 px-3 py-1 font-medium text-aiko-dark-600 hover:bg-aiko-dark-200 dark:bg-aiko-dark-800 dark:text-aiko-dark-300">
               {counts.notSubmitted} started but not submitted
             </button>
@@ -205,9 +298,10 @@ export function UserManagement() {
         ) : !data?.result.length ? (
           <EmptyState
             title={`No ${tab.label.toLowerCase()} found`}
-            hint={search || approval ? 'Try clearing the search or filter.' : undefined}
+            hint={filtered ? 'Try clearing the search or filters.' : undefined}
           />
         ) : (
+          <>
           <div className={cn('overflow-x-auto transition-opacity', isFetching && 'opacity-60')}>
             <Table>
               <thead>
@@ -251,6 +345,33 @@ export function UserManagement() {
               </tbody>
             </Table>
           </div>
+
+          <div className="flex flex-wrap items-center justify-between gap-3 border-t border-aiko-dark-100 px-4 py-3 dark:border-aiko-dark-800">
+            <p className="text-sm text-aiko-dark-500">
+              Showing {(data.currentPage - 1) * PAGE_SIZE + 1}–
+              {(data.currentPage - 1) * PAGE_SIZE + data.result.length} of {data.totalItems}
+            </p>
+            {data.totalPages > 1 ? (
+              <div className="flex items-center gap-2">
+                <Button
+                  variant="outline"
+                  disabled={page <= 1 || isFetching}
+                  onClick={() => goToPage(page - 1)}>
+                  Previous
+                </Button>
+                <span className="tabular text-sm text-aiko-dark-500">
+                  Page {data.currentPage} of {data.totalPages}
+                </span>
+                <Button
+                  variant="outline"
+                  disabled={page >= data.totalPages || isFetching}
+                  onClick={() => goToPage(page + 1)}>
+                  Next
+                </Button>
+              </div>
+            ) : null}
+          </div>
+          </>
         )}
       </Card>
     </>

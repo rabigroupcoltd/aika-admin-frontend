@@ -33,17 +33,32 @@ export const useGetUserDirectoryManager = ({
   type,
   search,
   approval,
+  status,
+  page = 1,
+  limit = 25,
   enabled = true,
 }: DirectoryParams & { enabled?: boolean }) => {
   return useQuery({
-    queryKey: [USERS_QUERY_KEY, 'directory', type, search ?? '', approval ?? ''],
+    queryKey: [
+      USERS_QUERY_KEY,
+      'directory',
+      type,
+      search?.trim() ?? '',
+      approval ?? '',
+      status ?? '',
+      page,
+      limit,
+    ],
     queryFn: async () => {
       try {
         const response = await AxiosWithToken.get<ApiResponse<DirectoryResponse>>('/users/directory', {
           params: {
             type,
+            page,
+            limit,
             ...(search?.trim() && { search: search.trim() }),
             ...(approval && { approval }),
+            ...(status && { status }),
           },
         });
         return response.data.data;

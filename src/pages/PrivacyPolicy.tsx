@@ -33,8 +33,7 @@ const SECTIONS: LegalSection[] = [
         <p>We only collect what we need to run deliveries safely:</p>
         <ul>
           <li>
-            <strong>Account details</strong> — your name, email address, phone number and date of
-            birth. If you sign in with Google, we receive your name, email address and Google profile
+            <strong>Account details</strong> — your name, email address and phone number. If you sign in with Google, we receive your name, email address and Google profile
             photo from Google.
           </li>
           <li>
