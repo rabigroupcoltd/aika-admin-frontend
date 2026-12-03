@@ -117,6 +117,29 @@ export const BlockUserManager = () => {
   return { blockUser, data, isLoading, isSuccess, isError, error };
 };
 
+export interface DeleteUserVariables {
+  id: string;
+  reason: string;
+}
+
+/** Permanently erases a user's personal data. Admin only; refused for staff and while orders are in progress. */
+export const DeleteUserManager = () => {
+  const { callApi, isLoading } = useApiManager<{ deleted: boolean }, Error, DeleteUserVariables>({
+    endpoint: ({ id }: DeleteUserVariables) => `/account/users/${id}`,
+    getBody: omitKeys<DeleteUserVariables>('id'),
+    queryKey: [USERS_QUERY_KEY],
+    method: 'DELETE',
+    showSuccessToast: true,
+  });
+
+  const deleteUser = async (details: DeleteUserVariables) => {
+    const result = await callApi(details);
+    return result.data;
+  };
+
+  return { deleteUser, isLoading };
+};
+
 export const CreateStaffManager = () => {
   const { callApi, data, isLoading, isSuccess, isError, error } = useApiManager<
     AppUser,

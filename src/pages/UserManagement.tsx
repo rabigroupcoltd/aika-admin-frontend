@@ -30,6 +30,7 @@ import type {
   DriverApproval,
 } from '@/modules/users/type';
 import { CreateStaffCard } from '@/components/CreateStaffCard';
+import { DeleteUserDialog } from '@/components/DeleteUserDialog';
 import { parseApiError } from '@/utils/parseApiError';
 
 const TABS: { key: DirectoryType; label: string; param: string }[] = [
@@ -77,6 +78,7 @@ export function UserManagement() {
   const [searchInput, setSearchInput] = useState(search);
   const [showCreateStaff, setShowCreateStaff] = useState(false);
   const [actionError, setActionError] = useState<string | null>(null);
+  const [deleting, setDeleting] = useState<DirectoryUser | null>(null);
 
   /** Changes URL params; any filter change goes back to page 1. */
   function updateParams(changes: Record<string, string | null>, resetPage = true) {
@@ -340,6 +342,7 @@ export function UserManagement() {
                     onToggleBlock={() =>
                       run(() => blockUser({ id: user.id, isBlocked: !user.isBlocked }))
                     }
+                    onDelete={tab.key === 'STAFF' ? undefined : () => setDeleting(user)}
                   />
                 ))}
               </tbody>
@@ -374,6 +377,19 @@ export function UserManagement() {
           </>
         )}
       </Card>
+
+      <DeleteUserDialog
+        user={
+          deleting
+            ? { id: deleting.id, name: deleting.name, isDriver: deleting.driverStatus !== null }
+            : null
+        }
+        onClose={() => setDeleting(null)}
+        onDeleted={() => {
+          setDeleting(null);
+          void refetch();
+        }}
+      />
     </>
   );
 }
@@ -385,6 +401,7 @@ function UserRow({
   onOpen,
   onApprove,
   onToggleBlock,
+  onDelete,
 }: {
   user: DirectoryUser;
   type: DirectoryType;
@@ -392,6 +409,7 @@ function UserRow({
   onOpen: () => void;
   onApprove?: () => void;
   onToggleBlock: () => void;
+  onDelete?: () => void;
 }) {
   const photo = user.profilePhotoUrl ?? user.photoUrl;
   const initials = (user.name ?? user.email ?? '?')
@@ -486,6 +504,7 @@ function UserRow({
           onOpen={onOpen}
           onApprove={onApprove}
           onToggleBlock={onToggleBlock}
+          onDelete={onDelete}
         />
       </Td>
     </tr>
@@ -498,12 +517,14 @@ function RowMenu({
   onOpen,
   onApprove,
   onToggleBlock,
+  onDelete,
 }: {
   isAdmin: boolean;
   isBlocked: boolean;
   onOpen: () => void;
   onApprove?: () => void;
   onToggleBlock: () => void;
+  onDelete?: () => void;
 }) {
   const [open, setOpen] = useState(false);
   const ref = useRef<HTMLDivElement>(null);
@@ -550,6 +571,13 @@ function RowMenu({
                 }
               }}>
               {isBlocked ? 'Unblock account' : 'Block account'}
+            </button>
+          ) : null}
+          {isAdmin && onDelete ? (
+            <button
+              className={cn(item, 'border-t border-aiko-dark-100 text-red-600 dark:border-aiko-dark-800')}
+              onClick={() => { setOpen(false); onDelete(); }}>
+              Delete account…
             </button>
           ) : null}
         </div>

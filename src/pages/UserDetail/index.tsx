@@ -1,6 +1,7 @@
 import { useState } from 'react';
-import { Link, useParams, useSearchParams } from 'react-router-dom';
-import { ArrowLeft } from 'lucide-react';
+import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom';
+import { ArrowLeft, Trash2 } from 'lucide-react';
+import { DeleteUserDialog } from '@/components/DeleteUserDialog';
 import { Badge, Button, ErrorState, Spinner, cn } from '@/components/ui';
 import { money, relative, shortDate } from '@/lib/format';
 import { useGetEntityHistoryManager } from '@/modules/audit/auditController';
@@ -34,8 +35,10 @@ type TabKey = 'verification' | 'trips' | 'vehicle' | 'wallet' | 'activity';
 
 export function UserDetail() {
   const { id = '' } = useParams();
+  const navigate = useNavigate();
   const [params, setParams] = useSearchParams();
   const [actionError, setActionError] = useState<string | null>(null);
+  const [confirmingDelete, setConfirmingDelete] = useState(false);
 
   const { data: user, isLoading, isError, error, refetch } = useGetUserOverviewManager({
     userId: id,
@@ -83,6 +86,7 @@ export function UserDetail() {
 
   const isDriverSide = user.driverStatus !== null;
   const isStaff = user.roles.includes('ADMIN') || user.roles.includes('SUPPORT');
+  const listLink = `/users?tab=${isStaff ? 'staff' : isDriverSide ? 'drivers' : 'passengers'}`;
 
   const tabs: { key: TabKey; label: string }[] = isDriverSide
     ? [
@@ -105,7 +109,7 @@ export function UserDetail() {
   return (
     <>
       <Link
-        to={`/users?tab=${isStaff ? 'staff' : isDriverSide ? 'drivers' : 'passengers'}`}
+        to={listLink}
         className="mb-4 inline-flex items-center gap-1.5 text-sm text-aiko-dark-500 hover:text-aiko-green-600">
         <ArrowLeft className="h-4 w-4" />
         Back to users
@@ -123,6 +127,17 @@ export function UserDetail() {
           }
         }}
         onReview={() => setParams({ t: 'verification' })}
+        // Staff accounts are managed separately and the API refuses them.
+        onDelete={isStaff ? undefined : () => setConfirmingDelete(true)}
+      />
+
+      <DeleteUserDialog
+        user={confirmingDelete ? { id: user.id, name: user.name, isDriver: isDriverSide } : null}
+        onClose={() => setConfirmingDelete(false)}
+        onDeleted={() => {
+          setConfirmingDelete(false);
+          navigate(listLink, { replace: true });
+        }}
       />
 
       {actionError ? (
@@ -235,6 +250,7 @@ function Header({
   onApprove,
   onToggleBlock,
   onReview,
+  onDelete,
 }: {
   user: UserOverview;
   isAdmin: boolean;
@@ -243,6 +259,7 @@ function Header({
   onApprove?: () => void;
   onToggleBlock: () => void;
   onReview: () => void;
+  onDelete?: () => void;
 }) {
   const photo = user.profilePhotoUrl ?? user.photoUrl;
   const approval = user.driverStatus ? APPROVAL[user.driverStatus] : null;
@@ -297,6 +314,12 @@ function Header({
           <Button variant={user.isBlocked ? 'outline' : 'danger'} loading={blocking} onClick={onToggleBlock}>
             {user.isBlocked ? 'Unblock account' : 'Block account'}
           </Button>
+          {onDelete ? (
+            <Button variant="outline" onClick={onDelete} className="text-red-600 dark:text-red-400">
+              <Trash2 className="h-4 w-4" />
+              Delete account
+            </Button>
+          ) : null}
         </div>
       ) : null}
     </div>
