@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
-import { Package, UserRoundPlus } from 'lucide-react';
+import { Package, Repeat2, UserRoundPlus } from 'lucide-react';
 import { AssignRiderDialog } from '@/components/AssignRiderDialog';
 import { useGetCurrentAdminManager } from '@/modules/auth/authController';
 import {
@@ -40,6 +40,7 @@ export function Orders() {
     setSearchParams(next ? { status: next } : {}, { replace: true });
   const [page, setPage] = useState(1);
   const [assigning, setAssigning] = useState<{ id: string; revive: boolean } | null>(null);
+  const [moving, setMoving] = useState<{ id: string; riderName: string | null } | null>(null);
   const { data: admin } = useGetCurrentAdminManager();
   const isAdmin = Boolean(admin?.roles.includes('ADMIN'));
 
@@ -133,6 +134,19 @@ export function Orders() {
                           <UserRoundPlus className="h-3.5 w-3.5" />
                           Assign
                         </Button>
+                      ) : isAdmin &&
+                        order.driverId &&
+                        (order.status === 'RESERVED' || order.status === 'DRIVER_ARRIVING_PICKUP') ? (
+                        <Button
+                          size="sm"
+                          variant="outline"
+                          onClick={(event) => {
+                            event.stopPropagation();
+                            setMoving({ id: order.id, riderName: order.driver?.user?.name ?? null });
+                          }}>
+                          <Repeat2 className="h-3.5 w-3.5" />
+                          Move
+                        </Button>
                       ) : (
                         <Link
                           to={`/orders/${order.id}`}
@@ -173,6 +187,12 @@ export function Orders() {
         orderId={assigning?.id ?? null}
         revive={assigning?.revive}
         onClose={() => setAssigning(null)}
+      />
+
+      <AssignRiderDialog
+        orderId={moving?.id ?? null}
+        currentRider={moving ? { name: moving.riderName } : null}
+        onClose={() => setMoving(null)}
       />
     </>
   );

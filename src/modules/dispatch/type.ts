@@ -58,3 +58,7 @@ export interface AssignOrderVariables {
   driverId: string;
   confirmWarnings?: boolean;
 }
+
+export interface ReassignOrderVariables extends AssignOrderVariables {
+  reason?: string;
+}

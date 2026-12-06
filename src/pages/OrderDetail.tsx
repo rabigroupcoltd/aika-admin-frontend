@@ -1,4 +1,4 @@
-import { ArrowLeft, UserRoundPlus } from 'lucide-react';
+import { ArrowLeft, Repeat2, UserRoundPlus } from 'lucide-react';
 import { AssignRiderDialog } from '@/components/AssignRiderDialog';
 import { useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
@@ -19,12 +19,15 @@ import { CancelOrderManager, useGetOrderByIdManager } from '@/modules/orders/ord
 import { parseApiError } from '@/utils/parseApiError';
 
 const TERMINAL = ['DELIVERED', 'COMPLETED', 'CANCELLED', 'NO_DRIVER_FOUND'];
+/** A rider holds it but has not collected the package yet: it can still be moved. */
+const REASSIGNABLE = ['RESERVED', 'DRIVER_ARRIVING_PICKUP'];
 
 export function OrderDetail() {
   const { id = '' } = useParams();
   const [reason, setReason] = useState('');
   const [cancelError, setCancelError] = useState<string | null>(null);
   const [assignOpen, setAssignOpen] = useState(false);
+  const [reassignOpen, setReassignOpen] = useState(false);
   const { data: admin } = useGetCurrentAdminManager();
   const isAdmin = Boolean(admin?.roles.includes('ADMIN'));
 
@@ -82,6 +85,12 @@ export function OrderDetail() {
                 {order.status === 'NO_DRIVER_FOUND' ? 'Revive & assign rider' : 'Assign rider'}
               </Button>
             ) : null}
+            {isAdmin && order.driverId && REASSIGNABLE.includes(order.status) ? (
+              <Button size="sm" variant="outline" onClick={() => setReassignOpen(true)}>
+                <Repeat2 className="h-3.5 w-3.5" />
+                Move to another rider
+              </Button>
+            ) : null}
           </div>
         }
       />
@@ -90,6 +99,12 @@ export function OrderDetail() {
         orderId={assignOpen ? order.id : null}
         revive={order.status === 'NO_DRIVER_FOUND'}
         onClose={() => setAssignOpen(false)}
+      />
+
+      <AssignRiderDialog
+        orderId={reassignOpen ? order.id : null}
+        currentRider={{ name: order.driver?.user?.name ?? null }}
+        onClose={() => setReassignOpen(false)}
       />
 
       <div className="grid gap-4 lg:grid-cols-3">

@@ -1,7 +1,11 @@
 import { Bike, MapPin, Phone, Search, Star, X } from 'lucide-react';
 import { useEffect, useMemo, useState } from 'react';
 import { Avatar, Badge, Button, EmptyState, Input, Skeleton, cn } from '@/components/ui';
-import { AssignOrderManager, useGetAssignableRidersManager } from '@/modules/dispatch/dispatchController';
+import {
+  AssignOrderManager,
+  ReassignOrderManager,
+  useGetAssignableRidersManager,
+} from '@/modules/dispatch/dispatchController';
 import type { AssignableRider } from '@/modules/dispatch/type';
 import { parseApiError } from '@/utils/parseApiError';
 
@@ -13,22 +17,30 @@ export function waitingLabel(seconds: number): string {
 }
 
 /**
- * Pick a rider for an unclaimed order. Riders with warnings can still be chosen
- * once the admin confirms (usually after phoning them); blocked riders cannot.
+ * Pick a rider for an unclaimed order, or (with `currentRider`) move an order
+ * from the rider who holds it to another one. Riders with warnings can still be
+ * chosen once the admin confirms (usually after phoning them); blocked riders cannot.
  */
 export function AssignRiderDialog({
   orderId,
   revive,
+  currentRider,
   onClose,
 }: {
   orderId: string | null;
   /** The order closed as "No driver found" — assigning revives it. */
   revive?: boolean;
+  /** Set to move the order off this rider (reassign) instead of assigning it fresh. */
+  currentRider?: { name: string | null } | null;
   onClose: () => void;
 }) {
+  const reassigning = Boolean(currentRider);
   const open = Boolean(orderId);
   const { data, isLoading, isError, error, refetch } = useGetAssignableRidersManager({ orderId, enabled: open });
-  const { assignOrder, isLoading: assigning } = AssignOrderManager();
+  const { assignOrder, isLoading: assignLoading } = AssignOrderManager();
+  const { reassignOrder, isLoading: reassignLoading } = ReassignOrderManager();
+  const assigning = assignLoading || reassignLoading;
+  const [reason, setReason] = useState('');
 
   const [search, setSearch] = useState('');
   const [selectedId, setSelectedId] = useState<string | null>(null);
@@ -40,6 +52,7 @@ export function AssignRiderDialog({
     setSelectedId(null);
     setConfirmed(false);
     setSubmitError(null);
+    setReason('');
   }, [orderId]);
 
   useEffect(() => {
@@ -67,7 +80,9 @@ export function AssignRiderDialog({
     if (!selected || !orderId) return;
     setSubmitError(null);
     try {
-      await assignOrder({ orderId, driverId: selected.driverId, confirmWarnings: needsConfirm && confirmed });
+      const variables = { orderId, driverId: selected.driverId, confirmWarnings: needsConfirm && confirmed };
+      if (reassigning) await reassignOrder({ ...variables, reason });
+      else await assignOrder(variables);
       onClose();
     } catch (e) {
       setSubmitError(parseApiError(e));
@@ -76,7 +91,7 @@ export function AssignRiderDialog({
   }
 
   return (
-    <div className="fixed inset-0 z-50 flex items-end justify-center sm:items-center sm:p-4" role="dialog" aria-modal="true" aria-label="Assign a rider">
+    <div className="fixed inset-0 z-50 flex items-end justify-center sm:items-center sm:p-4" role="dialog" aria-modal="true" aria-label={reassigning ? 'Move to another rider' : 'Assign a rider'}>
       <button aria-label="Close" onClick={onClose} className="absolute inset-0 bg-aiko-dark-950/50 backdrop-blur-sm" />
 
       <div className="relative flex max-h-[92vh] w-full max-w-2xl flex-col overflow-hidden rounded-t-3xl bg-white shadow-2xl animate-in fade-in-0 slide-in-from-bottom-4 duration-200 sm:rounded-3xl dark:bg-aiko-dark-900">
@@ -85,10 +100,18 @@ export function AssignRiderDialog({
             <Bike className="h-5 w-5" />
           </span>
           <div className="min-w-0 flex-1">
-            <h2 className="text-lg font-bold tracking-tight text-aiko-dark-900 dark:text-white">Assign a rider</h2>
+            <h2 className="text-lg font-bold tracking-tight text-aiko-dark-900 dark:text-white">
+              {reassigning ? 'Move to another rider' : 'Assign a rider'}
+            </h2>
             {data ? (
               <p className="mt-0.5 truncate text-sm text-aiko-dark-500">
                 {data.order.pickupLocation} → {data.order.dropoffLocation}
+              </p>
+            ) : null}
+            {reassigning ? (
+              <p className="mt-2 rounded-lg bg-amber-50 px-2.5 py-1.5 text-xs font-medium text-amber-800 dark:bg-amber-900/30 dark:text-amber-200">
+                <strong>{currentRider?.name ?? 'The current rider'}</strong> has this order now. Moving it tells them to
+                stop, gives it to the rider you pick, and tells the customer their rider changed.
               </p>
             ) : null}
             {revive ? (
@@ -161,6 +184,15 @@ export function AssignRiderDialog({
             </label>
           ) : null}
 
+          {reassigning ? (
+            <Input
+              value={reason}
+              onChange={(e) => setReason(e.target.value)}
+              maxLength={300}
+              placeholder="Reason (optional), e.g. rider not moving, phone off"
+            />
+          ) : null}
+
           {submitError ? (
             <p role="alert" className="rounded-xl bg-red-50 px-3 py-2 text-sm font-medium text-red-600 dark:bg-red-900/30 dark:text-red-300">
               {submitError === 'ORDER_ALREADY_RESERVED' ? 'Another rider has just taken this order.' : submitError}
@@ -175,7 +207,9 @@ export function AssignRiderDialog({
               loading={assigning}
               disabled={!selected || Boolean(selected.blockedReason) || (needsConfirm && !confirmed)}
               onClick={() => void submit()}>
-              {selected ? `Assign to ${selected.name?.split(' ')[0] ?? 'rider'}` : 'Choose a rider'}
+              {selected
+                ? `${reassigning ? 'Move' : 'Assign'} to ${selected.name?.split(' ')[0] ?? 'rider'}`
+                : 'Choose a rider'}
             </Button>
           </div>
         </div>

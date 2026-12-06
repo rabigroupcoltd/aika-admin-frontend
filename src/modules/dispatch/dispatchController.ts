@@ -3,7 +3,7 @@ import AxiosWithToken from '@/constants/api_management/MyHttpHelperWithToken';
 import useApiManager, { type ApiResponse } from '@/constants/mainController';
 import { ORDERS_QUERY_KEY } from '@/modules/orders/ordersController';
 import { parseApiError } from '@/utils/parseApiError';
-import type { AssignableRiders, AssignOrderVariables, UnassignedOrder } from './type';
+import type { AssignableRiders, AssignOrderVariables, ReassignOrderVariables, UnassignedOrder } from './type';
 
 export const DISPATCH_QUERY_KEY = 'dispatch';
 
@@ -74,4 +74,32 @@ export const AssignOrderManager = () => {
   };
 
   return { assignOrder, isLoading };
+};
+
+/** Move an order a rider holds (not picked up yet) to another rider. */
+export const ReassignOrderManager = () => {
+  const queryClient = useQueryClient();
+  const { callApi, isLoading } = useApiManager<unknown, Error, ReassignOrderVariables>({
+    endpoint: ({ orderId }: ReassignOrderVariables) => `/admin/dispatch/orders/${orderId}/reassign`,
+    getBody: ({ driverId, confirmWarnings, reason }: ReassignOrderVariables) => ({
+      driverId,
+      confirmWarnings,
+      reason: reason?.trim() || undefined,
+    }),
+    method: 'POST',
+    showSuccessToast: true,
+    showErrorToast: false,
+  });
+
+  const reassignOrder = async (details: ReassignOrderVariables) => {
+    const result = await callApi(details);
+    await Promise.all([
+      queryClient.invalidateQueries({ queryKey: [DISPATCH_QUERY_KEY] }),
+      queryClient.invalidateQueries({ queryKey: [ORDERS_QUERY_KEY] }),
+      queryClient.invalidateQueries({ queryKey: ['admin'] }),
+    ]);
+    return result.data;
+  };
+
+  return { reassignOrder, isLoading };
 };
