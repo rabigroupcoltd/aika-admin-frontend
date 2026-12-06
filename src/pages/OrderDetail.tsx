@@ -115,7 +115,42 @@ export function OrderDetail() {
               <Field label="What is being sent" value={order.description || 'Not specified'} />
               <Field label="Vehicle" value={order.vehicleType} />
               <Field label="Pickup" value={order.pickupLocation} />
-              <Field label="Drop-off" value={order.dropoffLocation} />
+              {order.dropoffs && order.dropoffs.length > 1 ? (
+                <div className="sm:col-span-2">
+                  <dt className="text-xs uppercase tracking-wide text-aiko-dark-500">
+                    Drop-offs ({order.dropoffs.filter((d) => d.status === 'DELIVERED').length} of{' '}
+                    {order.dropoffs.length} delivered)
+                  </dt>
+                  <dd className="mt-1">
+                    <ol className="space-y-1.5">
+                      {order.dropoffs.map((stop) => (
+                        <li key={stop.id} className="flex items-start gap-2 text-sm">
+                          <span
+                            className={
+                              stop.status === 'DELIVERED'
+                                ? 'mt-0.5 flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-aiko-green-600 text-[11px] font-bold text-white'
+                                : 'mt-0.5 flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-aiko-dark-200 text-[11px] font-bold text-aiko-dark-700 dark:bg-aiko-dark-700 dark:text-white'
+                            }>
+                            {stop.status === 'DELIVERED' ? '✓' : stop.sequence}
+                          </span>
+                          <span className="text-aiko-dark-900 dark:text-white">
+                            {stop.location}
+                            {stop.phone ? <span className="text-aiko-dark-500"> · {stop.phone}</span> : null}
+                            {stop.deliveredAt ? (
+                              <span className="text-aiko-dark-500">
+                                {' '}
+                                · delivered {new Date(stop.deliveredAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
+                              </span>
+                            ) : null}
+                          </span>
+                        </li>
+                      ))}
+                    </ol>
+                  </dd>
+                </div>
+              ) : (
+                <Field label="Drop-off" value={order.dropoffLocation} />
+              )}
               <Field label="Distance" value={`${order.distanceKm.toFixed(1)} km`} />
               <Field label="Estimated duration" value={`${Math.round(order.durationMins)} min`} />
             </dl>

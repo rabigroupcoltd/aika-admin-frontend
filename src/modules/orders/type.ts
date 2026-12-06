@@ -34,6 +34,18 @@ export interface OrderDriver {
   user?: UserSummary;
 }
 
+/** One stop of a multi-drop order (one pickup, 2-3 drop-offs). */
+export interface OrderDropoff {
+  id: string;
+  sequence: number;
+  location: string;
+  lat: number;
+  lng: number;
+  phone: string | null;
+  status: 'PENDING' | 'DELIVERED';
+  deliveredAt: string | null;
+}
+
 export interface Order {
   id: string;
   userId: string;
@@ -65,6 +77,11 @@ export interface Order {
   updatedAt: string;
   user?: UserSummary;
   driver?: OrderDriver | null;
+  /**
+   * Multi-drop orders: every drop-off in delivery order. Empty for one
+   * drop-off. On these orders dropoffLocation joins all stop names with →.
+   */
+  dropoffs?: OrderDropoff[];
 }
 
 export interface PagedResponse<T> {
